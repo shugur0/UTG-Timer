@@ -68,11 +68,8 @@ You only need **MinGW-w64 (`g++`)** (e.g., via MSYS2 or WinLibs) or **Visual Stu
 
 ---
 
-## Quick Setup & Default Controls
-
-1. Launch **UTG Timer** and open Roblox.
-2. Click inside Roblox, stand still at `0` speed facing a clean background, and press **`[F5]`** to calibrate (switch roles once when prompted to lock the role pixel).
-3. All hotkeys can be rebound inside the **`settings`** tab:
+## Default Controls
+1. All hotkeys can be rebound inside the **`settings`** tab:
    * **`F1`** — Pause / Resume (or close summary card)
    * **`F2`** — Lock onto active Roblox window
    * **`F3`** — End match early & open summary
