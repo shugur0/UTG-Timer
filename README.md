@@ -1,24 +1,8 @@
 # UTG Timer
 
-A standalone Windows desktop timer and HUD overlay for Roblox *Untitled Tag Game* 1v1s.
+An **UNOFFICIAL** standalone Windows desktop timer and HUD overlay for Roblox *Untitled Tag Game* (UTG) 1v1s (both 2-round `275s` Timed Classic LB 1v1s and Infinite Classic).
 
 > **Disclaimer:** This is an unofficial community tool and is **not** affiliated with, endorsed by, or associated with `_create` or the official UTG team.
-
-This project is *majority* vibecoded. Although I could code this myself, I do not have the time to spend on a project like this, and I do not see a feasible alternative for the competitive community.
-
-## Setup
-To calibrate the program, follow these steps.
-* Open the program. Join a private server and walk up to a green wall.
-* Open settings
-* Open **display**, scroll down and set **round ui visuals** to **default**
-* Open **misc.**, then set your **speedometer** to **bottom-left**
-* Set the mode to **Infinite classic** or **classic**
-* If you've done everything correctly up till this point, your screen and HUD should look like this.
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/8cb45f11-1d7e-451e-ae7f-624a2225c4aa" />
-
-Now, just Click **F5** and switch your role *(If your runner, switch to tagger. If your tagger, switch to runner)*
-
-The program should now be ready for use! *(Note that most custom fonts are not compatible with the program)*
 
 ---
 
@@ -68,8 +52,11 @@ You only need **MinGW-w64 (`g++`)** (e.g., via MSYS2 or WinLibs) or **Visual Stu
 
 ---
 
-## Default Controls
-1. All hotkeys can be rebound inside the **`settings`** tab:
+## Quick Setup & Default Controls
+
+1. Launch **UTG Timer** and open Roblox.
+2. Click inside Roblox, stand still at `0` speed facing a clean background, and press **`[F5]`** to calibrate (switch roles once when prompted to lock the role pixel).
+3. All hotkeys can be rebound inside the **`settings`** tab:
    * **`F1`** — Pause / Resume (or close summary card)
    * **`F2`** — Lock onto active Roblox window
    * **`F3`** — End match early & open summary

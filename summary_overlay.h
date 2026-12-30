@@ -866,7 +866,12 @@ private:
         std::vector<StatRow> rows;
         rows.push_back({"runner time",  fmtSec(runSec),   226, 239, 255,  34,  96, 210});
         rows.push_back({"tagger time",  fmtSec(tagSec),   255, 230, 230, 205,  42,  48});
-        rows.push_back({"downtime / pause", fmtSec(pauseSec), 232, 234, 238,  50,  52,  58});
+        int pauseTenths = static_cast<int>(std::llround(pauseSec * 10.0));
+        if (pauseTenths > 0) {
+            rows.push_back({"mid-round pause", fmtSec(pauseSec), 255, 236, 198, 176,  92,  12});
+        } else {
+            rows.push_back({"mid-round pause", fmtSec(pauseSec), 232, 234, 238,  50,  52,  58});
+        }
 
         if (data_.speedCalibrated) {
             if (!data_.speedVerified) {

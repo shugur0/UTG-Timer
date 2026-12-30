@@ -524,7 +524,7 @@ void finishMatchAndShowSummary(
     MatchSummaryData data;
     data.runnerMs        = sess.runnerTime.count();
     data.taggerMs        = sess.taggerTime.count();
-    data.pauseMs         = sess.downtimeTime.count();
+    data.pauseMs         = sess.midRoundPauseTime.count();
     data.speedCalibrated = spdCal;
     data.speedVerified   = spdVer;
     data.violationCount  = violations;
@@ -535,7 +535,7 @@ void finishMatchAndShowSummary(
     data.closeKeyLabel   = vkToLowerKeyName(cfg.hotkeys[HK_PAUSE]);
     data.buildLabel      = currentBuildLabel();
     data.verifyCode      = computeMatchVerifyCode(
-        data.buildLabel, data.runnerMs, data.taggerMs, data.penaltyMs,
+        data.buildLabel, data.runnerMs, data.taggerMs, data.pauseMs, data.penaltyMs,
         data.violationCount, data.roundsPlayed, spdStatus);
     summaryOverlay.show(data);
 
@@ -732,10 +732,12 @@ int runUtgTimerApp() {
         if (sess.active) {
             if (sess.manualPaused) {
                 overlayPausedState = true;
-                sess.downtimeTime += delta;
+                if (sess.isRoundLive()) sess.midRoundPauseTime += delta;
+                else                    sess.downtimeTime += delta;
                 sess.endBufferTime = std::chrono::milliseconds(0);
             } else if (!robloxActive) {
-                sess.downtimeTime += delta;
+                if (sess.isRoundLive()) sess.midRoundPauseTime += delta;
+                else                    sess.downtimeTime += delta;
                 sess.endBufferTime = std::chrono::milliseconds(0);
             } else if (haveWinRect && winW > 200 && winH > 120) {
                 const bool menuEnabled = (cfg.pauseX >= 0 && cfg.pauseY >= 0);
@@ -839,7 +841,8 @@ int runUtgTimerApp() {
                     if (bannerVisible || !isMenuClosed) {
                         if (!isMenuClosed) {
                             overlayPausedState = true;
-                            sess.downtimeTime += delta;
+                            if (sess.isRoundLive()) sess.midRoundPauseTime += delta;
+                            else                    sess.downtimeTime += delta;
                         } else if (preStartLocked) {
                             sess.downtimeTime += delta;
                         } else {

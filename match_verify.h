@@ -114,7 +114,7 @@ inline bool isReleaseBuild() {
 // speedStatus: 0 = uncalibrated, 1 = verified, 2 = unverified (read rate < 50%).
 inline std::string computeMatchVerifyCode(
     const std::string& buildLabel,
-    int64_t runnerMs, int64_t taggerMs, int64_t penaltyMs,
+    int64_t runnerMs, int64_t taggerMs, int64_t pauseMs, int64_t penaltyMs,
     int violationCount, int roundsPlayed, int speedStatus,
     const std::string& secretOverride = "")
 {
@@ -122,10 +122,11 @@ inline std::string computeMatchVerifyCode(
     if (secret.empty()) return "";
 
     char buf[256];
-    std::snprintf(buf, sizeof(buf), "UTG1|%s|%.1f|%.1f|%.1f|%d|%d|%d",
+    std::snprintf(buf, sizeof(buf), "UTG2|%s|%.1f|%.1f|%.1f|%.1f|%d|%d|%d",
                   buildLabel.c_str(),
                   runnerMs / 1000.0,
                   taggerMs / 1000.0,
+                  pauseMs / 1000.0,
                   penaltyMs / 1000.0,
                   violationCount,
                   roundsPlayed,

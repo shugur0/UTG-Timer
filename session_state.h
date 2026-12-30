@@ -55,7 +55,8 @@ struct SessionState {
 
     std::chrono::milliseconds runnerTime{0};
     std::chrono::milliseconds taggerTime{0};
-    std::chrono::milliseconds downtimeTime{0};
+    std::chrono::milliseconds downtimeTime{0};      // Intermission & pre-275s lockout waits (not shown as pause)
+    std::chrono::milliseconds midRoundPauseTime{0}; // Live-round pauses only ([F1], ESC menu, Alt-Tab)
     std::chrono::milliseconds endBufferTime{0};
     int lastValidSpeed = -1;
     int speedTotalFrames = 0;
@@ -81,6 +82,7 @@ struct SessionState {
         runnerTime            = std::chrono::milliseconds(0);
         taggerTime            = std::chrono::milliseconds(0);
         downtimeTime          = std::chrono::milliseconds(0);
+        midRoundPauseTime     = std::chrono::milliseconds(0);
         endBufferTime         = std::chrono::milliseconds(0);
         lastValidSpeed        = -1;
         speedTotalFrames      = 0;
@@ -122,6 +124,7 @@ struct SessionState {
         runnerTime            = std::chrono::milliseconds(0);
         taggerTime            = std::chrono::milliseconds(0);
         downtimeTime          = std::chrono::milliseconds(0);
+        midRoundPauseTime     = std::chrono::milliseconds(0);
         endBufferTime         = std::chrono::milliseconds(0);
         lastValidSpeed        = -1;
         speedTotalFrames      = 0;
