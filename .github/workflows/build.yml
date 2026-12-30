@@ -46,8 +46,8 @@ jobs:
             windres utg_timer.rc -O coff -o utg_timer.res
             $resObj = "utg_timer.res"
           }
-          $defineLabel  = "-DUTG_BUILD_LABEL=\`"$($env:BUILD_LABEL)\`""
-          $defineSecret = "-DUTG_MATCH_SECRET=\`"$($env:MATCH_SECRET)\`""
+          $defineLabel  = '-DUTG_BUILD_LABEL="' + $env:BUILD_LABEL + '"'
+          $defineSecret = '-DUTG_MATCH_SECRET="' + $env:MATCH_SECRET + '"'
           g++ -O2 -std=c++17 -mwindows -static $defineLabel $defineSecret utg_timer.cpp $resObj -o utg_timer.exe -ld3d11 -ldxgi -lgdi32 -luser32 -lwinmm
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
