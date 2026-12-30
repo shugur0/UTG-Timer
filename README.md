@@ -4,7 +4,7 @@ A standalone Windows desktop timer and HUD overlay for Roblox *Untitled Tag Game
 
 > **Disclaimer:** This is an unofficial community tool and is **not** affiliated with, endorsed by, or associated with `_create` or the official UTG team.
 
-The project is *majority* vibecoded. Although I could code this myself, I do not have the time to spend on a project like this, and I do not see a feasible alternative for the competitive community.
+This project is *majority* vibecoded. Although I could code this myself, I do not have the time to spend on a project like this, and I do not see a feasible alternative for the competitive community.
 
 ## Setup
 To calibrate the program, follow these steps.
