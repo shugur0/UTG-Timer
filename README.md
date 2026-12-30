@@ -5,7 +5,7 @@ A standalone Windows desktop timer and HUD overlay for Roblox *Untitled Tag Game
 > **Disclaimer:** This is an unofficial community tool and is **not** affiliated with, endorsed by, or associated with `_create` or the official UTG team.
 
 ## Setup
-To calibrate the program, follow these steps. *(Note that most custom fonts are not compatible with the program)*
+To calibrate the program, follow these steps.
 * Open the program. Join a private server and walk up to a green wall.
 * Open settings
 * Open **display**, scroll down and set **round ui visuals** to **default**
@@ -16,7 +16,7 @@ To calibrate the program, follow these steps. *(Note that most custom fonts are 
 
 Now, just Click **F5** and switch your role *(If your runner, switch to tagger. If your tagger, switch to runner)*
 
-The program should now be ready for use!
+The program should now be ready for use! *(Note that most custom fonts are not compatible with the program)*
 
 ---
 
