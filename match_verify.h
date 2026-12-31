@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -109,20 +110,37 @@ inline bool isReleaseBuild() {
     return currentBuildLabel().rfind("release", 0) == 0;
 }
 
+// Returns current UTC minute stamp as "YYYYMMDDHHMM" (12 digits) for anti-replay match hashing.
+inline std::string currentUtcMinuteStamp() {
+    std::time_t now = std::time(nullptr);
+    std::tm utc{};
+#ifdef _WIN32
+    gmtime_s(&utc, &now);
+#else
+    gmtime_r(&now, &utc);
+#endif
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%04d%02d%02d%02d%02d",
+                  utc.tm_year + 1900, utc.tm_mon + 1, utc.tm_mday,
+                  utc.tm_hour, utc.tm_min);
+    return std::string(buf);
+}
+
 // Computes a 6-character match verification code ("XXX-XXX") from the exact values displayed on
-// the summary card + compile-time UTG_MATCH_SECRET. Returns "" if no secret was baked in.
+// the summary card + UTC finish minute + compile-time UTG_MATCH_SECRET. Returns "" if no secret.
 // speedStatus: 0 = uncalibrated, 1 = verified, 2 = unverified (read rate < 50%).
 inline std::string computeMatchVerifyCode(
     const std::string& buildLabel,
     int64_t runnerMs, int64_t taggerMs, int64_t pauseMs, int64_t penaltyMs,
     int violationCount, int roundsPlayed, int speedStatus,
+    const std::string& utcMinuteStamp,
     const std::string& secretOverride = "")
 {
     std::string secret = secretOverride.empty() ? std::string(UTG_MATCH_SECRET) : secretOverride;
     if (secret.empty()) return "";
 
     char buf[256];
-    std::snprintf(buf, sizeof(buf), "UTG2|%s|%.1f|%.1f|%.1f|%.1f|%d|%d|%d",
+    std::snprintf(buf, sizeof(buf), "UTG3|%s|%.1f|%.1f|%.1f|%.1f|%d|%d|%d|%s",
                   buildLabel.c_str(),
                   runnerMs / 1000.0,
                   taggerMs / 1000.0,
@@ -130,10 +148,34 @@ inline std::string computeMatchVerifyCode(
                   penaltyMs / 1000.0,
                   violationCount,
                   roundsPlayed,
-                  speedStatus);
+                  speedStatus,
+                  utcMinuteStamp.c_str());
     std::string keyed = secret + "|" + std::string(buf) + "|" + secret;
     std::string hex = sha256HexUpper(keyed);
     return hex.substr(0, 3) + "-" + hex.substr(3, 3);
+}
+
+// Formats the one-click copy/paste string for Discord /submit:
+//   UTG3|<buildLabel>|<runner>|<tagger>|<pause>|<penalty>|<violations>|<rounds>|<utcStamp>|<code>
+inline std::string formatBotMatchString(
+    const std::string& buildLabel,
+    int64_t runnerMs, int64_t taggerMs, int64_t pauseMs, int64_t penaltyMs,
+    int violationCount, int roundsPlayed,
+    const std::string& utcMinuteStamp,
+    const std::string& verifyCode)
+{
+    char buf[256];
+    std::snprintf(buf, sizeof(buf), "UTG3|%s|%.1f|%.1f|%.1f|%.1f|%d|%d|%s|%s",
+                  buildLabel.c_str(),
+                  runnerMs / 1000.0,
+                  taggerMs / 1000.0,
+                  pauseMs / 1000.0,
+                  penaltyMs / 1000.0,
+                  violationCount,
+                  roundsPlayed,
+                  utcMinuteStamp.c_str(),
+                  verifyCode.empty() ? "LOCAL" : verifyCode.c_str());
+    return std::string(buf);
 }
 
 } // namespace utg_speed

@@ -41,7 +41,8 @@ enum HotkeySlot {
     HK_RESET = 3,
     HK_CALIB = 4,
     HK_SHOT  = 5,
-    HK_COUNT = 6
+    HK_COPY  = 6,
+    HK_COUNT = 7
 };
 
 inline std::string vkToKeyName(int vk) {
@@ -114,7 +115,7 @@ struct AppUiSnapshot {
     int    roundsPlayed = 0;
 
     bool sfxEnabled = true;
-    std::array<int, HK_COUNT> hotkeys = {VK_F1, VK_F2, VK_F3, VK_F4, VK_F5, VK_F6};
+    std::array<int, HK_COUNT> hotkeys = {VK_F1, VK_F2, VK_F3, VK_F4, VK_F5, VK_F6, VK_F7};
 
     bool visuallyDiffersFrom(const AppUiSnapshot& o) const {
         return robloxLocked != o.robloxLocked ||
@@ -832,8 +833,8 @@ private:
                        snap.sfxEnabled ? 52 : 196, snap.sfxEnabled ? 178 : 198, snap.sfxEnabled ? 98 : 206,
                        snap.sfxEnabled ? 255 : 64, snap.sfxEnabled ? 255 : 68, snap.sfxEnabled ? 255 : 78);
 
-        // 2. Editable Hotkeys Card (y = 194..476)
-        drawRoundRectBuf(pixels_, WIN_W, WIN_H, 18.0f, 194.0f, WIN_W - 18.0f, 476.0f, 8.0f,
+        // 2. Editable Hotkeys Card (y = 194..492)
+        drawRoundRectBuf(pixels_, WIN_W, WIN_H, 18.0f, 194.0f, WIN_W - 18.0f, 492.0f, 8.0f,
                          true, 255, 255, 255, 255, 2.0f, 32, 36, 44, 255);
         fillRectBuf(pixels_, WIN_W, WIN_H, 20, 196, WIN_W - 20, 226, 236, 244, 236, 255);
         drawText("hotkeys  (click any keybind to rebind, Esc to cancel)", fontBody_, RECT{30, 197, WIN_W - 30, 225}, DT_LEFT, 28, 118, 62, 0);
@@ -844,16 +845,17 @@ private:
             "end match & show summary",
             "reset current session",
             "auto-calibrate hud",
-            "screenshot results"
+            "screenshot results",
+            "copy bot string"
         };
 
         for (int i = 0; i < HK_COUNT; ++i) {
-            int col = i / 3;
-            int row = i % 3;
+            int col = i / 4;
+            int row = i % 4;
             int x0 = (col == 0) ? 32 : 380;
-            int y0 = 248 + row * 72;
+            int y0 = 238 + row * 61;
             int x1 = x0 + 328;
-            int y1 = y0 + 52;
+            int y1 = y0 + 48;
 
             drawRoundRectBuf(pixels_, WIN_W, WIN_H, static_cast<float>(x0), static_cast<float>(y0),
                              static_cast<float>(x1), static_cast<float>(y1),
@@ -862,7 +864,7 @@ private:
 
             bool listening = (capturingHotkeySlot_ == i);
             std::string keyLbl = listening ? "press key..." : vkToKeyName(snap.hotkeys[i]);
-            drawPillButton(BTN_HK_BASE + i, x1 - 112, y0 + 8, x1 - 8, y1 - 8, keyLbl,
+            drawPillButton(BTN_HK_BASE + i, x1 - 112, y0 + 7, x1 - 8, y1 - 7, keyLbl,
                            listening ? 244 : 72, listening ? 176 : 138, listening ? 44 : 250,
                            listening ? 28 : 255, listening ? 24 : 255, listening ? 12 : 255);
         }

@@ -430,6 +430,27 @@ inline bool copyPremulBgraToClipboard(const uint8_t* bgra, int w, int h,
     return true;
 }
 
+// Copies a plain ASCII/UTF-8 string to the Windows clipboard (CF_TEXT) for one-click bot pasting.
+inline bool copyTextToClipboard(const std::string& text) {
+    if (text.empty()) return false;
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, text.size() + 1);
+    if (!hMem) return false;
+    void* ptr = GlobalLock(hMem);
+    if (!ptr) { GlobalFree(hMem); return false; }
+    std::memcpy(ptr, text.c_str(), text.size() + 1);
+    GlobalUnlock(hMem);
+
+    if (!OpenClipboard(nullptr)) { GlobalFree(hMem); return false; }
+    EmptyClipboard();
+    if (!SetClipboardData(CF_TEXT, hMem)) {
+        CloseClipboard();
+        GlobalFree(hMem);
+        return false;
+    }
+    CloseClipboard();
+    return true;
+}
+
 
 // --- TrueType font family name reader + Roblox ComicNeue-Angular-Bold.ttf auto-loader ---
 

@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <sstream>
 #include <iomanip>
 #include <string>
 #include <thread>
@@ -52,7 +53,7 @@ struct CalibrationConfig {
     float menuHue = 224.0f;
     bool  roleCalibrated = false;
     bool  sfxEnabled = true;
-    std::array<int, HK_COUNT> hotkeys = {VK_F1, VK_F2, VK_F3, VK_F4, VK_F5, VK_F6};
+    std::array<int, HK_COUNT> hotkeys = {VK_F1, VK_F2, VK_F3, VK_F4, VK_F5, VK_F6, VK_F7};
 
     void save() const {
         std::ofstream out("utg_config.txt");
@@ -64,7 +65,7 @@ struct CalibrationConfig {
             << "CFG " << bannerH << " " << std::fixed << std::setprecision(1) << menuHue
             << " " << (sfxEnabled ? 1 : 0) << "\n"
             << "KEYS " << hotkeys[0] << " " << hotkeys[1] << " " << hotkeys[2]
-            << " " << hotkeys[3] << " " << hotkeys[4] << " " << hotkeys[5] << "\n";
+            << " " << hotkeys[3] << " " << hotkeys[4] << " " << hotkeys[5] << " " << hotkeys[6] << "\n";
     }
 
     void load(SpeedometerScanner& speedScanner, ClassicBannerScanner& bannerScanner) {
@@ -93,11 +94,13 @@ struct CalibrationConfig {
                     if (bannerH >= 8) bannerScanner.setCalibration(bannerX, bannerY, bannerH);
                 }
             } else if (tag == "KEYS") {
-                std::array<int, HK_COUNT> loaded{};
-                if (in >> loaded[0] >> loaded[1] >> loaded[2] >> loaded[3] >> loaded[4] >> loaded[5]) {
-                    for (int i = 0; i < HK_COUNT; ++i) {
-                        if (loaded[i] > 0 && loaded[i] < 255) hotkeys[i] = loaded[i];
-                    }
+                std::string rest;
+                std::getline(in, rest);
+                std::istringstream ks(rest);
+                for (int i = 0; i < HK_COUNT; ++i) {
+                    int val = 0;
+                    if (!(ks >> val)) break;
+                    if (val > 0 && val < 255) hotkeys[i] = val;
                 }
             }
         }
@@ -532,11 +535,16 @@ void finishMatchAndShowSummary(
     data.speedCap        = SPEED_CAP;
     data.roundsPlayed    = sess.roundsPlayed;
     data.shotKeyLabel    = vkToLowerKeyName(cfg.hotkeys[HK_SHOT]);
+    data.copyKeyLabel    = vkToLowerKeyName(cfg.hotkeys[HK_COPY]);
     data.closeKeyLabel   = vkToLowerKeyName(cfg.hotkeys[HK_PAUSE]);
     data.buildLabel      = currentBuildLabel();
+    data.utcStamp        = currentUtcMinuteStamp();
     data.verifyCode      = computeMatchVerifyCode(
         data.buildLabel, data.runnerMs, data.taggerMs, data.pauseMs, data.penaltyMs,
-        data.violationCount, data.roundsPlayed, spdStatus);
+        data.violationCount, data.roundsPlayed, spdStatus, data.utcStamp);
+    data.botMatchString  = formatBotMatchString(
+        data.buildLabel, data.runnerMs, data.taggerMs, data.pauseMs, data.penaltyMs,
+        data.violationCount, data.roundsPlayed, data.utcStamp, data.verifyCode);
     summaryOverlay.show(data);
 
     sess.clearSession();
@@ -660,6 +668,7 @@ int runUtgTimerApp() {
                 sess.manualPaused = !sess.manualPaused;
             } else if (sess.heldAfterEnd) {
                 sess.heldAfterEnd = false;
+                lastIdleScan = Clock::now();
                 summaryOverlay.dismiss();
             } else if (summaryOverlay.isActive()) {
                 summaryOverlay.dismiss();
@@ -688,6 +697,14 @@ int runUtgTimerApp() {
         };
 
         if (hkEdges[HK_SHOT].triggered(cfg.hotkeys[HK_SHOT], suppressHotkeys)) doScreenshot();
+
+        if (hkEdges[HK_COPY].triggered(cfg.hotkeys[HK_COPY], suppressHotkeys)) {
+            if (summaryOverlay.copyBotString()) {
+                toast.set("copied bot string to clipboard", 3500);
+            } else {
+                toast.set("end a match first to copy bot string");
+            }
+        }
 
         bool robloxValid = (robloxHwnd != NULL && IsWindow(robloxHwnd) && IsWindowVisible(robloxHwnd) && !IsIconic(robloxHwnd));
         if (!robloxValid) {
@@ -884,7 +901,8 @@ int runUtgTimerApp() {
                     }
                 }
             }
-        } else if (!sess.heldAfterEnd && robloxActive && haveWinRect && winW > 200 && winH > 120 && calibState == CalibState::Idle &&
+        } else if (!sess.heldAfterEnd && !summaryOverlay.isWiping() && !overlay.isAnimating() &&
+                   robloxActive && haveWinRect && winW > 200 && winH > 120 && calibState == CalibState::Idle &&
                    std::chrono::duration_cast<std::chrono::milliseconds>(now - lastIdleScan).count() >= 100) {
             lastIdleScan = now;
             int bx = 0, by = 0, bw = 0, bh = 0;

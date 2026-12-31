@@ -53,9 +53,12 @@ struct MatchSummaryData {
     int     speedCap = 40;
     int     roundsPlayed = 0;
     std::string shotKeyLabel = "f6";
+    std::string copyKeyLabel = "f7";
     std::string closeKeyLabel = "f1";
     std::string buildLabel = "local build";
+    std::string utcStamp;
     std::string verifyCode;
+    std::string botMatchString;
 };
 
 class SummaryOverlay {
@@ -66,11 +69,15 @@ public:
     static constexpr float INTRO_DURATION_SEC = 0.65f;
     static constexpr float OUTRO_DURATION_SEC = 0.54f;
 
-    // Close [X] button local rect inside the 480x418 overlay
+    // Close [X] and [copy] button local rects inside the 480x418 overlay
     static constexpr int CLOSE_X0 = 442;
     static constexpr int CLOSE_Y0 = 8;
     static constexpr int CLOSE_X1 = 470;
     static constexpr int CLOSE_Y1 = 34;
+    static constexpr int COPY_X0  = 364;
+    static constexpr int COPY_Y0  = 8;
+    static constexpr int COPY_X1  = 436;
+    static constexpr int COPY_Y1  = 34;
 
     ~SummaryOverlay() { destroy(); }
 
@@ -151,10 +158,24 @@ public:
         return saved || outCopiedClipboard;
     }
 
+    // Copies the verified UTG3 bot match string to the Windows clipboard and shows "copied!" feedback.
+    bool copyBotString() {
+        if (!hasSummary_ || data_.botMatchString.empty()) return false;
+        if (!copyTextToClipboard(data_.botMatchString)) return false;
+        copiedFeedbackActive_ = true;
+        copiedFeedbackUntil_ = std::chrono::steady_clock::now() + std::chrono::milliseconds(1600);
+        redrawCopyButtonOnFg(copyHovered_, true);
+        forceRedraw_ = true;
+        playUiTabSound();
+        return true;
+    }
+
     void show(const MatchSummaryData& data) {
         if (!hwnd_) return;
         data_ = data;
         closeHovered_ = false;
+        copyHovered_ = false;
+        copiedFeedbackActive_ = false;
         prevLButton_ = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
         buildForegroundLayer(false);
         hasSummary_ = true;
@@ -211,10 +232,12 @@ public:
         int x = static_cast<int>(gameRect.left) + (winW - OVERLAY_W) / 2;
         int y = static_cast<int>(gameRect.top)  + (winH - OVERLAY_H) / 2;
 
-        // Hover & click detection on the red [X] button + on-top cursor tracking (zero focus steal!)
+        // Hover & click detection on [X] and [copy] buttons + on-top cursor tracking (zero focus steal!)
         bool clickedClose = false;
         bool hoveredNow = false;
+        bool copyHoveredNow = false;
         bool cursorMoved = false;
+        auto now = std::chrono::steady_clock::now();
         if (visible_ && animMode_ != AnimMode::Outro) {
             POINT pt{};
             if (GetCursorPos(&pt)) {
@@ -225,14 +248,25 @@ public:
                 cursorOverCard_ = overCard;
                 cursorX_ = lx;
                 cursorY_ = ly;
-                hoveredNow = (lx >= CLOSE_X0 && lx <= CLOSE_X1 && ly >= CLOSE_Y0 && ly <= CLOSE_Y1);
+                hoveredNow     = (lx >= CLOSE_X0 && lx <= CLOSE_X1 && ly >= CLOSE_Y0 && ly <= CLOSE_Y1);
+                copyHoveredNow = (lx >= COPY_X0  && lx <= COPY_X1  && ly >= COPY_Y0  && ly <= COPY_Y1);
             }
             bool lDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-            if (hoveredNow && lDown && !prevLButton_) {
-                clickedClose = true;
-                dismiss();
+            if (lDown && !prevLButton_) {
+                if (hoveredNow) {
+                    clickedClose = true;
+                    dismiss();
+                } else if (copyHoveredNow) {
+                    copyBotString();
+                }
             }
             prevLButton_ = lDown;
+        }
+
+        if (copiedFeedbackActive_ && now >= copiedFeedbackUntil_) {
+            copiedFeedbackActive_ = false;
+            redrawCopyButtonOnFg(copyHoveredNow, false);
+            forceRedraw_ = true;
         }
 
         if (hoveredNow != closeHovered_ && animMode_ == AnimMode::None) {
@@ -240,8 +274,12 @@ public:
             redrawCloseButtonOnFg(closeHovered_);
             forceRedraw_ = true;
         }
+        if (copyHoveredNow != copyHovered_ && animMode_ == AnimMode::None) {
+            copyHovered_ = copyHoveredNow;
+            redrawCopyButtonOnFg(copyHovered_, copiedFeedbackActive_);
+            forceRedraw_ = true;
+        }
 
-        auto now = std::chrono::steady_clock::now();
         float animElapsed = 0.0f;
         if (animMode_ != AnimMode::None) {
             animElapsed = std::chrono::duration<float>(now - animStart_).count();
@@ -256,11 +294,13 @@ public:
 
         float stripeElapsed = std::chrono::duration<float>(now - stripeStart_).count();
         bool isWiping = (animMode_ != AnimMode::None);
-        // Smooth ~30 FPS stripe animation while open, 60 FPS during broadcast wipe
-        bool stripeTick = (std::chrono::duration_cast<std::chrono::milliseconds>(now - lastStripeFrame_).count() >= 32);
+        auto sinceLastMs = std::chrono::duration_cast<std::chrono::milliseconds>(now - lastStripeFrame_).count();
+        // Smooth ~30 FPS stripe animation while open, capped ~60 FPS during broadcast wipe (avoids DWM queue stalls)
+        bool wipeTick   = isWiping && (sinceLastMs >= 14);
+        bool stripeTick = !isWiping && (sinceLastMs >= 32);
         bool moved = (x != lastX_ || y != lastY_);
 
-        if (!visible_ || forceRedraw_ || isWiping || stripeTick || cursorMoved) {
+        if (!visible_ || forceRedraw_ || wipeTick || stripeTick || cursorMoved) {
             composeFrame(animMode_, animElapsed, stripeElapsed);
             presentLayered(x, y);
             forceRedraw_ = false;
@@ -317,6 +357,9 @@ private:
     bool visible_ = false;
     bool forceRedraw_ = true;
     bool closeHovered_ = false;
+    bool copyHovered_ = false;
+    bool copiedFeedbackActive_ = false;
+    std::chrono::steady_clock::time_point copiedFeedbackUntil_{};
     bool cursorOverCard_ = false;
     int  cursorX_ = -1, cursorY_ = -1;
     bool prevLButton_ = false;
@@ -565,6 +608,14 @@ private:
         drawLineAA(461.0f, 16.0f, 451.0f, 26.0f, 1.15f, 20, 20, 20);
     }
 
+    void redrawCopyButtonOnFg(bool hovered, bool copied) {
+        uint8_t r = copied ? 46  : (hovered ? 84  : 59);
+        uint8_t g = copied ? 182 : (hovered ? 148 : 128);
+        uint8_t b = copied ? 106 : (hovered ? 252 : 246);
+        drawRoundRect(366.0f, 10.0f, 436.0f, 32.0f, 5.0f, true, r, g, b, 255, 2.0f, 22, 22, 22, 255);
+        drawGdiTextOnFg(copied ? "copied!" : "copy bot", fontFoot_, RECT{368, 11, 434, 31}, DT_CENTER, 255, 255, 255, 1);
+    }
+
     static std::string fmtSec(double sec) {
         char buf[32];
         std::snprintf(buf, sizeof(buf), "%.1fs", sec);
@@ -645,6 +696,7 @@ private:
         drawLineAA(402.0f, 22.0f, 414.0f, 22.0f, 1.1f, 25, 25, 28);
         drawRoundRect(423.0f, 16.0f, 435.0f, 27.0f, 1.5f, false, 0, 0, 0, 0, 1.8f, 25, 25, 28, 255);
         redrawCloseButtonOnFg(closeHover);
+        redrawCopyButtonOnFg(false, false);
 
         fillRectAA(wx0 + 2.0f, 32.0f, 14.0f, 34.0f, 22, 22, 22, 255);
         fillRectAA(152.0f, 32.0f, wx1 - 2.0f, 34.0f, 22, 22, 22, 255);
@@ -917,7 +969,7 @@ private:
         }
 
         // 7. Footer Hint
-        drawGdiTextOnFg("[" + data_.shotKeyLabel + "] screenshot (png + clipboard)  |  [x] or [" + data_.closeKeyLabel + "] close", fontFoot_,
+        drawGdiTextOnFg("[" + data_.shotKeyLabel + "] shot  |  [" + data_.copyKeyLabel + "] copy bot  |  [x] / [" + data_.closeKeyLabel + "] close", fontFoot_,
                         RECT{24, OVERLAY_H - 27, OVERLAY_W - 24, OVERLAY_H - 9}, DT_CENTER, 128, 132, 140);
 
         // 8. Crisp 2px outer solid black browser window frame
@@ -1014,6 +1066,9 @@ private:
                     }
                 }
             }
+            if (cursorOverCard_) {
+                drawUtgPointerCursor(pixels_, OVERLAY_W, OVERLAY_H, cursorX_, cursorY_);
+            }
             return;
         }
 
@@ -1050,9 +1105,9 @@ private:
                     if (m1 <= 0.0f) continue;
 
                     float m4 = (e4 > 0.001f) ? std::clamp((pxU - f4) + 0.6f, 0.0f, 1.0f) : 0.0f;
-                    uint8_t cR, cG, cB, cA;
-                    sampleAnimatedCardPixel(x, y, stripeShift, cR, cG, cB, cA);
                     if (m4 >= 1.0f && m1 >= 1.0f) {
+                        uint8_t cR, cG, cB, cA;
+                        sampleAnimatedCardPixel(x, y, stripeShift, cR, cG, cB, cA);
                         setPremul(dstRow + x * 4, cR, cG, cB, cA);
                         continue;
                     }
@@ -1069,11 +1124,15 @@ private:
                     curG = curG * (1.0f - m3) + 250.0f * m3;
                     curB = curB * (1.0f - m3) + 255.0f * m3;
 
-                    curR = curR * (1.0f - m4) + cR * m4;
-                    curG = curG * (1.0f - m4) + cG * m4;
-                    curB = curB * (1.0f - m4) + cB * m4;
-
-                    float outA = (wa / 255.0f) * m1 * (0.98f * (1.0f - m4) + (cA / 255.0f) * m4);
+                    float outA = (wa / 255.0f) * m1 * 0.98f;
+                    if (m4 > 0.0f) {
+                        uint8_t cR, cG, cB, cA;
+                        sampleAnimatedCardPixel(x, y, stripeShift, cR, cG, cB, cA);
+                        curR = curR * (1.0f - m4) + cR * m4;
+                        curG = curG * (1.0f - m4) + cG * m4;
+                        curB = curB * (1.0f - m4) + cB * m4;
+                        outA = (wa / 255.0f) * m1 * (0.98f * (1.0f - m4) + (cA / 255.0f) * m4);
+                    }
                     setPremul(dstRow + x * 4, clampByte(curR), clampByte(curG), clampByte(curB), clampByte(outA * 255.0f));
                 }
             }
@@ -1101,11 +1160,10 @@ private:
                     float keepMask = (e4 > 0.001f) ? std::clamp((f4 - pxU) + 0.6f, 0.0f, 1.0f) : 1.0f;
                     if (keepMask <= 0.0f) continue;
 
-                    uint8_t cR, cG, cB, cA;
-                    sampleAnimatedCardPixel(x, y, stripeShift, cR, cG, cB, cA);
-
                     float m1 = (e1 > 0.001f) ? std::clamp((pxU - f1) + 0.6f, 0.0f, 1.0f) : 0.0f;
                     if (m1 <= 0.0f && keepMask >= 1.0f) {
+                        uint8_t cR, cG, cB, cA;
+                        sampleAnimatedCardPixel(x, y, stripeShift, cR, cG, cB, cA);
                         setPremul(dstRow + x * 4, cR, cG, cB, cA);
                         continue;
                     }
@@ -1113,10 +1171,16 @@ private:
                     float m2 = (e2 > 0.001f) ? std::clamp((pxU - f2) + 0.6f, 0.0f, 1.0f) : 0.0f;
                     float m3 = (e3 > 0.001f) ? std::clamp((pxU - f3) + 0.6f, 0.0f, 1.0f) : 0.0f;
 
-                    float curR = cR, curG = cG, curB = cB;
-                    curR = curR * (1.0f - m1) + 59.0f  * m1;
-                    curG = curG * (1.0f - m1) + 128.0f * m1;
-                    curB = curB * (1.0f - m1) + 246.0f * m1;
+                    float curR = 59.0f, curG = 128.0f, curB = 246.0f;
+                    float baseA = 0.98f;
+                    if (m1 < 1.0f) {
+                        uint8_t cR, cG, cB, cA;
+                        sampleAnimatedCardPixel(x, y, stripeShift, cR, cG, cB, cA);
+                        curR = cR * (1.0f - m1) + 59.0f  * m1;
+                        curG = cG * (1.0f - m1) + 128.0f * m1;
+                        curB = cB * (1.0f - m1) + 246.0f * m1;
+                        baseA = (cA / 255.0f) * (1.0f - m1) + 0.98f * m1;
+                    }
 
                     curR = curR * (1.0f - m2) + 248.0f * m2;
                     curG = curG * (1.0f - m2) + 250.0f * m2;
@@ -1126,14 +1190,12 @@ private:
                     curG = curG * (1.0f - m3) + 56.0f  * m3;
                     curB = curB * (1.0f - m3) + 62.0f  * m3;
 
-                    float outA = (wa / 255.0f) * keepMask * ((cA / 255.0f) * (1.0f - m1) + 0.98f * m1);
+                    float outA = (wa / 255.0f) * keepMask * baseA;
                     setPremul(dstRow + x * 4, clampByte(curR), clampByte(curG), clampByte(curB), clampByte(outA * 255.0f));
                 }
             }
         }
-        if (cursorOverCard_ && mode == AnimMode::None) {
-            drawUtgPointerCursor(pixels_, OVERLAY_W, OVERLAY_H, cursorX_, cursorY_);
-        }
+
     }
 
     void presentLayered(int screenX, int screenY) {

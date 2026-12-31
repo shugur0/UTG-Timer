@@ -113,7 +113,7 @@ public:
         }
 
         bool canUseCache = hasValidFrame_ && !coordsChanged;
-        UINT effTimeout = canUseCache ? timeoutMs : std::max<UINT>(timeoutMs, 100);
+        UINT effTimeout = canUseCache ? timeoutMs : std::max<UINT>(timeoutMs, 16);
 
         ID3D11Texture2D* desktopTex = nullptr;
         AcquireStatus status = acquireDesktopTexture(anchorX, anchorY, effTimeout, canUseCache, &desktopTex);
@@ -507,7 +507,7 @@ private:
                         ensureStripStaging(s, savedDims[s].first, savedDims[s].second);
                     }
                 }
-                curTimeout = std::max<UINT>(timeoutMs, 100);
+                curTimeout = std::max<UINT>(timeoutMs, 16);
                 canUseCache = false;
                 continue;
             }
@@ -518,7 +518,7 @@ private:
                 res->Release();
                 dupl_->ReleaseFrame();
                 if (canUseCache) return AcquireStatus::UseCached;
-                curTimeout = std::max<UINT>(timeoutMs, 100);
+                curTimeout = std::max<UINT>(timeoutMs, 16);
                 continue;
             }
 
